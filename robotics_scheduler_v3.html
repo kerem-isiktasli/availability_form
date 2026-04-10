@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Robotics Team — Meeting Scheduler</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0e0f11;--surface:#161719;--surface2:#1e2023;
+  --border:rgba(255,255,255,0.08);--ba:rgba(0,220,160,0.35);
+  --accent:#00dca0;--adim:rgba(0,220,160,0.13);--adim2:rgba(0,220,160,0.05);
+  --text:#e8eaed;--muted:#6b7280;--muted2:#9ca3af;--danger:#f87171;
+  --pst:#00dca0;--gmt3:#60a5fa;--gmt5:#f59e0b;
+  --c0:#00dca0;--c1:#60a5fa;--c2:#f59e0b;--c3:#f87171;--c4:#a78bfa;
+}
+body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans',sans-serif;min-height:100vh;padding:0 0 4rem}
+.nav{display:flex;border-bottom:0.5px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:10}
+.nav-tab{padding:14px 22px;font-size:13px;font-family:'IBM Plex Mono',monospace;letter-spacing:.05em;color:var(--muted2);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;user-select:none}
+.nav-tab:hover{color:var(--text)}.nav-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.nbadge{display:inline-block;background:var(--adim);color:var(--accent);font-size:10px;padding:1px 6px;border-radius:10px;margin-left:5px}
+.page{display:none;max-width:800px;margin:0 auto;padding:2rem 1rem}
+.page.active{display:block}
+
+/* HEADER */
+.header{margin-bottom:1.75rem;padding-bottom:1.5rem;border-bottom:0.5px solid var(--border)}
+.hbadge{display:inline-flex;align-items:center;gap:6px;background:var(--adim);border:0.5px solid var(--ba);color:var(--accent);font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;padding:4px 10px;border-radius:3px;margin-bottom:.7rem;text-transform:uppercase}
+.hbadge::before{content:'';width:6px;height:6px;background:var(--accent);border-radius:50%;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+h1{font-size:1.75rem;font-weight:600;letter-spacing:-.02em;margin-bottom:.35rem}
+.hsub{color:var(--muted2);font-size:.88rem;font-weight:300}
+
+/* CLOCKS */
+.tz-banner{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);border-radius:8px;overflow:hidden;margin-bottom:1.5rem}
+.tz-cell{background:var(--surface);padding:10px 14px;text-align:center}
+.tz-lbl{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:2px}
+.tz-lbl.pst{color:var(--pst)}.tz-lbl.gmt3{color:var(--gmt3)}.tz-lbl.gmt5{color:var(--gmt5)}
+.tz-t{font-family:'IBM Plex Mono',monospace;font-size:1.15rem;font-weight:600}
+.tz-city{font-size:10px;color:var(--muted);margin-top:1px}
+
+/* SECTION */
+.section{background:var(--surface);border:0.5px solid var(--border);border-radius:10px;padding:1.25rem;margin-bottom:1rem}
+.slbl{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);text-transform:uppercase;letter-spacing:.1em;margin-bottom:.9rem;display:flex;align-items:center;gap:8px}
+.slbl::after{content:'';flex:1;height:.5px;background:var(--border)}
+
+/* FORM */
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:.85rem}
+.field{display:flex;flex-direction:column;gap:5px}
+.flbl{font-size:12px;color:var(--muted2);font-weight:500;letter-spacing:.02em}
+input[type=text],input[type=email],select{background:var(--surface2);border:0.5px solid var(--border);border-radius:6px;color:var(--text);font-family:'IBM Plex Sans',sans-serif;font-size:14px;padding:9px 12px;outline:none;transition:border-color .15s;width:100%}
+input:focus,select:focus{border-color:var(--ba)}
+select option{background:#1e2023}
+.err{color:var(--danger);font-size:12px;margin-top:3px;display:none}
+textarea{background:var(--surface2);border:0.5px solid var(--border);border-radius:6px;color:var(--text);font-family:'IBM Plex Sans',sans-serif;font-size:14px;padding:9px 12px;outline:none;resize:vertical;min-height:70px;width:100%;transition:border-color .15s}
+textarea:focus{border-color:var(--ba)}
+textarea::placeholder{color:var(--muted)}
+
+/* AVAILABILITY GRID */
+.grid-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.avail-grid{border-collapse:collapse;width:100%;min-width:520px}
+.avail-grid th{padding:7px 4px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:500;letter-spacing:.06em;color:var(--muted2);border-bottom:0.5px solid var(--border);text-transform:uppercase;white-space:nowrap}
+.avail-grid th.time-col{text-align:left;padding-left:0;min-width:100px;color:var(--muted)}
+.avail-grid td{padding:4px;border-bottom:0.5px solid var(--border);vertical-align:middle}
+.avail-grid td.time-cell{padding:4px 8px 4px 0}
+.avail-grid tr:last-child td{border-bottom:none}
+.time-pst{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--pst);white-space:nowrap}
+.time-equiv{font-size:10px;font-family:'IBM Plex Mono',monospace;display:block}
+.time-equiv.g3{color:var(--gmt3)}.time-equiv.g5{color:var(--gmt5)}
+
+.cell-btn{width:100%;min-width:46px;height:38px;border-radius:5px;border:0.5px solid var(--border);background:var(--surface2);cursor:pointer;transition:all .12s;display:flex;align-items:center;justify-content:center;font-size:13px;color:transparent;position:relative}
+.cell-btn:hover{border-color:var(--ba);background:var(--adim2)}
+.cell-btn.on{background:var(--adim);border-color:var(--ba);color:var(--accent)}
+.cell-btn.on::after{content:'✓';font-size:13px;color:var(--accent)}
+.cell-btn:not(.on)::after{content:'';width:6px;height:6px;border-radius:50%;background:var(--border);display:block}
+
+/* COL SELECT ALL */
+.col-sel{width:100%;font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--muted);background:transparent;border:none;cursor:pointer;padding:2px 0 6px;text-align:center;transition:color .12s}
+.col-sel:hover{color:var(--accent)}
+
+/* SUBMIT */
+.submit-row{display:flex;justify-content:flex-end;gap:12px;margin-top:1.25rem;align-items:center}
+.hint-text{font-size:12px;color:var(--muted);flex:1}
+button.sbtn{background:var(--accent);color:#0a0f0d;border:none;border-radius:6px;padding:11px 26px;font-family:'IBM Plex Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:opacity .15s,transform .12s}
+button.sbtn:hover{opacity:.88}button.sbtn:active{transform:scale(.98)}
+
+/* CODE OUTPUT */
+.code-out{display:none;margin-top:1rem}
+.code-box{background:var(--surface2);border:0.5px solid var(--ba);border-radius:8px;padding:1.25rem}
+.cblbl{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);text-transform:uppercase;letter-spacing:.1em;margin-bottom:.6rem}
+.cbtxt{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text);word-break:break-all;line-height:1.5;background:var(--bg);padding:.75rem;border-radius:5px;border:0.5px solid var(--border)}
+.cpbtn{display:block;width:100%;margin-top:.75rem;background:transparent;border:0.5px solid var(--ba);color:var(--accent);border-radius:6px;padding:9px;font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:500;cursor:pointer;transition:background .12s}
+.cpbtn:hover{background:var(--adim)}.cpbtn.copied{background:var(--adim)}
+
+/* DASHBOARD */
+.paste-row{display:flex;gap:8px;margin-bottom:.75rem}
+.paste-row input{flex:1}
+.addbtn{background:var(--accent);color:#0a0f0d;border:none;border-radius:6px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;font-family:'IBM Plex Sans',sans-serif}
+.addbtn:hover{opacity:.88}
+.team-list{display:flex;flex-direction:column;gap:6px;margin-bottom:1rem}
+.tmember{display:flex;align-items:center;justify-content:space-between;background:var(--surface2);border-radius:6px;padding:8px 12px;border:0.5px solid var(--border)}
+.minfo{display:flex;align-items:center;gap:10px}
+.mavatar{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600}
+.mname{font-size:13px;font-weight:500}.mtz{font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace}
+.rmbtn{background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:16px;line-height:1;padding:2px 6px;border-radius:3px}
+.rmbtn:hover{color:var(--danger)}
+
+/* DASH GRID */
+.dash-grid-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.dash-grid{border-collapse:collapse;width:100%;min-width:480px}
+.dash-grid th{padding:8px 6px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:500;letter-spacing:.06em;color:var(--muted2);border-bottom:0.5px solid var(--border);text-transform:uppercase;white-space:nowrap}
+.dash-grid th.time-col{text-align:left;padding-left:0;min-width:110px}
+.dash-grid td{padding:5px 4px;border-bottom:0.5px solid var(--border);vertical-align:middle}
+.dash-grid td.time-cell{padding:5px 8px 5px 0}
+.dash-grid tr:last-child td{border-bottom:none}
+.dash-grid tr.row-hl td{background:rgba(0,220,160,0.04)}
+.dash-grid tr.row-hl td.time-cell{border-left:2px solid var(--accent);padding-left:6px}
+
+.dcell{min-width:40px;height:34px;border-radius:4px;display:flex;align-items:center;justify-content:center;gap:2px;flex-wrap:wrap;padding:3px}
+.dcell.all{background:rgba(0,220,160,0.15);border:0.5px solid rgba(0,220,160,0.3)}
+.dcell.some{background:rgba(96,165,250,0.1);border:0.5px solid rgba(96,165,250,0.25)}
+.dcell.none{background:rgba(255,255,255,0.03);border:0.5px solid var(--border)}
+.dcell.empty{background:transparent;border:none}
+
+.mdot{width:14px;height:14px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:600;font-family:'IBM Plex Mono',monospace}
+
+.legend{display:flex;gap:16px;margin-bottom:1.25rem;flex-wrap:wrap}
+.lgitem{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted2)}
+.lgdot{width:10px;height:10px;border-radius:2px}
+.lgdot.all{background:rgba(0,220,160,0.4)}.lgdot.some{background:rgba(96,165,250,0.4)}.lgdot.none{background:rgba(255,255,255,0.08)}
+
+.empty-state{text-align:center;padding:2.5rem 1rem;color:var(--muted)}
+.empty-icon{font-size:2rem;margin-bottom:.6rem}
+.empty-title{font-size:.9rem;margin-bottom:.3rem;color:var(--muted2)}
+
+@media(max-width:560px){h1{font-size:1.4rem}.frow{grid-template-columns:1fr}.tz-banner{grid-template-columns:1fr}.nav-tab{padding:12px 12px;font-size:11px}}
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="nav-tab active" onclick="switchTab('form')">Fill out form</div>
+  <div class="nav-tab" onclick="switchTab('dash')">Organizer dashboard <span class="nbadge" id="mcnt">0</span></div>
+</div>
+
+<!-- ===== FORM ===== -->
+<div class="page active" id="tab-form">
+  <div class="header">
+    <div class="hbadge">Robotics Team · Global Sync</div>
+    <h1>When are you available?</h1>
+    <p class="hsub">Tap each cell to mark yourself available for that day <em>and</em> time. Fill every day separately.</p>
+  </div>
+
+  <div class="tz-banner">
+    <div class="tz-cell"><div class="tz-lbl pst">PST</div><div class="tz-t" id="clk-pst">—</div><div class="tz-city">Los Angeles</div></div>
+    <div class="tz-cell"><div class="tz-lbl gmt3">GMT+3</div><div class="tz-t" id="clk-g3">—</div><div class="tz-city">Moscow / Nairobi</div></div>
+    <div class="tz-cell"><div class="tz-lbl gmt5">GMT+5</div><div class="tz-t" id="clk-g5">—</div><div class="tz-city">Islamabad</div></div>
+  </div>
+
+  <div class="section">
+    <div class="slbl">01 — Identity</div>
+    <div class="frow">
+      <div class="field"><label class="flbl">Full name</label><input type="text" id="fname" placeholder="Your name"/><span class="err" id="err-name">Please enter your name.</span></div>
+      <div class="field"><label class="flbl">Email</label><input type="email" id="femail" placeholder="you@example.com"/><span class="err" id="err-email">Valid email required.</span></div>
+    </div>
+    <div class="field">
+      <label class="flbl">Your timezone</label>
+      <select id="ftz">
+        <option value="">Select your timezone</option>
+        <option value="PST">PST — Pacific Standard Time</option>
+        <option value="GMT+3">GMT+3 — Moscow / Nairobi</option>
+        <option value="GMT+5">GMT+5 — Islamabad / Yekaterinburg</option>
+      </select>
+      <span class="err" id="err-tz">Please select your timezone.</span>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="slbl">02 — Availability grid (tap a cell = available)</div>
+    <div class="grid-wrap">
+      <table class="avail-grid" id="avail-grid"></table>
+    </div>
+    <span class="err" id="err-grid" style="margin-top:8px">Please select at least one available slot.</span>
+  </div>
+
+  <div class="section">
+    <div class="slbl">03 — Notes (optional)</div>
+    <textarea id="fnotes" placeholder="Any hard limits or extra context for the organizer..."></textarea>
+  </div>
+
+  <div class="submit-row">
+    <span class="hint-text">Generates a code for the organizer to paste into the dashboard.</span>
+    <button class="sbtn" onclick="generateCode()">Generate my code →</button>
+  </div>
+
+  <div class="code-out" id="code-out">
+    <div class="code-box">
+      <div class="cblbl">Your response code — copy &amp; send to organizer</div>
+      <div class="cbtxt" id="code-display"></div>
+      <button class="cpbtn" id="cpbtn" onclick="copyCode()">Copy code</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== DASHBOARD ===== -->
+<div class="page" id="tab-dash">
+  <div class="header">
+    <div class="hbadge">Organizer View</div>
+    <h1>Availability dashboard</h1>
+    <p class="hsub">Paste each teammate's code. Green cells = everyone free on that exact day &amp; time.</p>
+  </div>
+
+  <div class="section">
+    <div class="slbl">Add teammate response</div>
+    <div class="paste-row">
+      <input type="text" id="code-input" placeholder="Paste response code here..."/>
+      <button class="addbtn" onclick="addMember()">Add</button>
+    </div>
+    <span class="err" id="err-code">Invalid or duplicate code.</span>
+    <div class="team-list" id="team-list"></div>
+  </div>
+
+  <div class="section">
+    <div class="slbl">Slot overlap by day</div>
+    <div class="legend">
+      <div class="lgitem"><div class="lgdot all"></div>All available</div>
+      <div class="lgitem"><div class="lgdot some"></div>Some available</div>
+      <div class="lgitem"><div class="lgdot none"></div>None available</div>
+    </div>
+    <div class="dash-grid-wrap"><div id="dash-body"></div></div>
+  </div>
+</div>
+
+<script>
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const SLOTS=[
+  {pst:'6:00 AM',g3:'5:00 PM',g5:'7:00 PM',g3n:false,g5n:false},
+  {pst:'7:00 AM',g3:'6:00 PM',g5:'8:00 PM',g3n:false,g5n:false},
+  {pst:'8:00 AM',g3:'7:00 PM',g5:'9:00 PM',g3n:false,g5n:false},
+  {pst:'9:00 AM',g3:'8:00 PM',g5:'10:00 PM',g3n:false,g5n:false},
+  {pst:'10:00 AM',g3:'9:00 PM',g5:'11:00 PM',g3n:false,g5n:false},
+  {pst:'5:00 PM',g3:'3:00 AM',g5:'5:00 AM',g3n:true,g5n:true},
+  {pst:'6:00 PM',g3:'4:00 AM',g5:'6:00 AM',g3n:true,g5n:true},
+  {pst:'7:00 PM',g3:'5:00 AM',g5:'7:00 AM',g3n:true,g5n:true},
+];
+
+const COLORS=['#00dca0','#60a5fa','#f59e0b','#f87171','#a78bfa'];
+
+/* clocks */
+function updateClocks(){
+  const now=new Date(),utc=now.getTime()+now.getTimezoneOffset()*60000;
+  const f=d=>d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:true});
+  document.getElementById('clk-pst').textContent=f(new Date(utc-8*3600000));
+  document.getElementById('clk-g3').textContent=f(new Date(utc+3*3600000));
+  document.getElementById('clk-g5').textContent=f(new Date(utc+5*3600000));
+}
+updateClocks();setInterval(updateClocks,10000);
+
+/* tab switch */
+function switchTab(t){
+  document.querySelectorAll('.nav-tab').forEach((el,i)=>el.classList.toggle('active',['form','dash'][i]===t));
+  document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+  document.getElementById('tab-'+t).classList.add('active');
+}
+
+/* ---- BUILD AVAILABILITY GRID ---- */
+// sel[dayIdx][slotIdx] = bool
+const sel=Array.from({length:7},()=>Array(8).fill(false));
+
+function buildGrid(){
+  const tbl=document.getElementById('avail-grid');
+  // header
+  let html=`<thead><tr><th class="time-col">Time (PST)</th>`;
+  DAYS.forEach(d=>html+=`<th>${d}</th>`);
+  html+=`</tr>
+  <tr><th></th>`;
+  DAYS.forEach((_,di)=>html+=`<th><button class="col-sel" onclick="toggleDay(${di})">all</button></th>`);
+  html+=`</tr></thead><tbody>`;
+
+  SLOTS.forEach((s,si)=>{
+    html+=`<tr><td class="time-cell">
+      <span class="time-pst">${s.pst}</span>
+      <span class="time-equiv g3">${s.g3}${s.g3n?' <span style="font-size:9px;color:var(--muted)">+1d</span>':''}</span>
+      <span class="time-equiv g5">${s.g5}${s.g5n?' <span style="font-size:9px;color:var(--muted)">+1d</span>':''}</span>
+    </td>`;
+    DAYS.forEach((_,di)=>{
+      html+=`<td style="text-align:center"><button class="cell-btn" id="c-${di}-${si}" onclick="toggleCell(${di},${si})"></button></td>`;
+    });
+    html+=`</tr>`;
+  });
+  html+=`</tbody>`;
+  tbl.innerHTML=html;
+}
+
+function toggleCell(di,si){
+  sel[di][si]=!sel[di][si];
+  const btn=document.getElementById(`c-${di}-${si}`);
+  btn.classList.toggle('on',sel[di][si]);
+}
+
+function toggleDay(di){
+  const anyOff=sel[di].some(v=>!v);
+  sel[di]=sel[di].map(()=>anyOff);
+  SLOTS.forEach((_,si)=>{
+    document.getElementById(`c-${di}-${si}`).classList.toggle('on',sel[di][si]);
+  });
+}
+
+buildGrid();
+
+/* ---- GENERATE CODE ---- */
+let genCode='';
+function showE(id,v){document.getElementById(id).style.display=v?'block':'none'}
+
+function generateCode(){
+  const name=document.getElementById('fname').value.trim();
+  const email=document.getElementById('femail').value.trim();
+  const tz=document.getElementById('ftz').value;
+  const hasSlot=sel.some(row=>row.some(v=>v));
+  let ok=true;
+  showE('err-name',!name);if(!name)ok=false;
+  showE('err-email',!email||!email.includes('@'));if(!email||!email.includes('@'))ok=false;
+  showE('err-tz',!tz);if(!tz)ok=false;
+  showE('err-grid',!hasSlot);if(!hasSlot)ok=false;
+  if(!ok)return;
+
+  // encode sel as flat 56-char string '0'/'1'
+  const flat=sel.map(row=>row.map(v=>v?'1':'0').join('')).join('');
+  const payload={n:name,e:email,z:tz,g:flat,notes:document.getElementById('fnotes').value.trim()};
+  genCode=btoa(JSON.stringify(payload));
+  document.getElementById('code-display').textContent=genCode;
+  document.getElementById('code-out').style.display='block';
+  document.getElementById('cpbtn').textContent='Copy code';
+  document.getElementById('cpbtn').classList.remove('copied');
+  document.getElementById('code-out').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+function copyCode(){
+  navigator.clipboard.writeText(genCode).then(()=>{
+    const b=document.getElementById('cpbtn');
+    b.textContent='Copied!';b.classList.add('copied');
+    setTimeout(()=>{b.textContent='Copy code';b.classList.remove('copied')},2000);
+  });
+}
+
+/* ---- DASHBOARD ---- */
+const members=[];
+
+function initials(n){return n.split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2)}
+
+function addMember(){
+  const raw=document.getElementById('code-input').value.trim();
+  showE('err-code',false);
+  try{
+    const p=JSON.parse(atob(raw));
+    if(!p.n||!p.g||p.g.length!==56)throw new Error();
+    if(members.find(m=>m.e===p.e)){showE('err-code',true);return}
+    // parse grid
+    const grid=Array.from({length:7},(_,di)=>Array.from({length:8},(_,si)=>p.g[di*8+si]==='1'));
+    members.push({...p,grid,code:raw});
+    document.getElementById('code-input').value='';
+    renderDash();
+  }catch(e){showE('err-code',true)}
+}
+
+function removeMember(i){members.splice(i,1);renderDash()}
+
+function renderDash(){
+  document.getElementById('mcnt').textContent=members.length;
+
+  // team list
+  const list=document.getElementById('team-list');
+  list.innerHTML='';
+  members.forEach((m,i)=>{
+    const c=COLORS[i%COLORS.length];
+    const div=document.createElement('div');div.className='tmember';
+    div.innerHTML=`<div class="minfo"><div class="mavatar" style="background:${c}22;color:${c};border:0.5px solid ${c}44">${initials(m.n)}</div><div><div class="mname">${m.n}</div><div class="mtz">${m.z}</div></div></div><button class="rmbtn" onclick="removeMember(${i})">×</button>`;
+    list.appendChild(div);
+  });
+
+  const body=document.getElementById('dash-body');
+  if(members.length===0){
+    body.innerHTML=`<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">No responses yet</div><p style="font-size:.85rem;color:var(--muted)">Paste teammate codes above to see the grid.</p></div>`;
+    return;
+  }
+
+  const total=members.length;
+  let html=`<table class="dash-grid"><thead><tr><th class="time-col">Time (PST)</th>`;
+  DAYS.forEach(d=>html+=`<th>${d}</th>`);
+  html+=`</tr></thead><tbody>`;
+
+  SLOTS.forEach((s,si)=>{
+    // check if ANY day has full overlap for highlight decision
+    const dayCountsForRow=DAYS.map((_,di)=>members.filter(m=>m.grid[di][si]).length);
+    const rowHasAll=dayCountsForRow.some(c=>c===total&&total>0);
+
+    html+=`<tr class="${rowHasAll?'row-hl':''}">
+      <td class="time-cell">
+        <span class="time-pst">${s.pst}</span>
+        <span class="time-equiv g3" style="color:var(--gmt3)">${s.g3}${s.g3n?' +1d':''}</span>
+        <span class="time-equiv g5" style="color:var(--gmt5)">${s.g5}${s.g5n?' +1d':''}</span>
+      </td>`;
+
+    DAYS.forEach((_,di)=>{
+      const avail=members.filter(m=>m.grid[di][si]);
+      const cnt=avail.length;
+      const cls=cnt===total&&total>0?'all':cnt>0?'some':'none';
+
+      const dots=members.map((m,mi)=>{
+        const c=COLORS[mi%COLORS.length];
+        const yes=m.grid[di][si];
+        return `<div class="mdot" title="${m.n}" style="background:${yes?c+'22':'rgba(255,255,255,0.04)'};color:${yes?c:'var(--muted)'};border:0.5px solid ${yes?c+'55':'var(--border)'}">${initials(m.n)}</div>`;
+      }).join('');
+
+      html+=`<td style="text-align:center"><div class="dcell ${cls}" style="margin:0 auto;width:fit-content">${dots}</div></td>`;
+    });
+    html+=`</tr>`;
+  });
+  html+=`</tbody></table>`;
+  body.innerHTML=html;
+}
+
+renderDash();
+</script>
+</body>
+</html>
